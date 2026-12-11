@@ -1,46 +1,49 @@
 #include <ESP32Servo.h>
 
-const int SENSOR_PIN = 34;   // датчик монеты (LOW = монета)
-const int SERVO_PIN  = 18;   // сигнал серво
+const int SERVO_PIN = 18;        // сигнал серво
 
-const int ANGLE_HOME = 0;    // исходное (дырка сверху)
-const int ANGLE_DISPENSE = 180;  // выдача (или сколько нужно)
+const int ANGLE_HOME     = 0;    // исходное (дырка сверху)
+const int ANGLE_DISPENSE = 180;  // выдача
 
-const unsigned long COIN_DELAY_MS = 1500;   // пока монета долетит до колеса
-const unsigned long MOVE_MS       = 700;    // время на ход 0 -> 180
-const unsigned long HOLD_MS       = 300;    // пауза в крайнем положении
+const unsigned long MOVE_MS = 700;   // время на ход 0 -> 180
+const unsigned long HOLD_MS = 300;   // пауза в крайнем положении
 
 Servo myServo;
+bool busy = false;               // защита от повторного запуска, пока крутится
 
 void setup() {
   Serial.begin(115200);
-  pinMode(SENSOR_PIN, INPUT);
+  delay(200);
 
   myServo.attach(SERVO_PIN, 500, 2500);
-  myServo.write(ANGLE_HOME);     // сразу в исходное
+  myServo.write(ANGLE_HOME);
   delay(1000);
+
+  Serial.println("Ready. Send 'r' (or 'R') to dispense.");
+}
+
+void dispense() {
+  Serial.println("Dispensing...");
+
+  myServo.write(ANGLE_DISPENSE);
+  delay(MOVE_MS);
+  delay(HOLD_MS);
+
+  myServo.write(ANGLE_HOME);
+  delay(MOVE_MS);
+
+  Serial.println("Done.");
 }
 
 void loop() {
-  // 1) Монета пролетела
-  if (digitalRead(SENSOR_PIN) == HIGH) {
-    Serial.println("COIN");
+  if (Serial.available()) {
+    char c = Serial.read();
 
-    // 2) Ждём, пока долетит до раздатчика
-    delay(COIN_DELAY_MS);
-
-    // 3) Крутим вперёд — монета выпадает
-    myServo.write(ANGLE_DISPENSE);
-    delay(MOVE_MS);
-
-    // 4) Чуть держим
-    delay(HOLD_MS);
-
-    // 5) Возврат домой — ТОЧНО в 0°
-    myServo.write(ANGLE_HOME);
-    delay(MOVE_MS);
-
-    // 6) loop() сам ждёт следующую монету
+    if ((c == 'r' || c == 'R') && !busy) {
+      busy = true;
+      dispense();
+      busy = false;
+    }
   }
-  delay(1);
+  delay(10);
 }

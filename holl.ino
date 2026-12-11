@@ -1,37 +1,56 @@
-// ============================================
-// Усреднение 1000 значений с GPIO34
-// ============================================
+#include <Arduino.h>
 
-const int SENSOR_PIN = 34;
-const int SAMPLES = 1000;
+const int NUM_SENSORS = 5;
+const int NUM_SAMPLES = 20;
+
+const int SENSOR_PINS[NUM_SENSORS] = {
+    32, 33, 35, 34, 15
+};
 
 void setup() {
-  Serial.begin(115200);
-  delay(200);
-  pinMode(SENSOR_PIN, INPUT);
-  Serial.println("Averaging 1000 samples per reading...");
+    Serial.begin(115200);
+    analogReadResolution(12);
+
+    for (int i = 0; i < NUM_SENSORS; i++) {
+        pinMode(SENSOR_PINS[i], INPUT);
+    }
+
+    delay(500);
+
+    Serial.println("=== OPTO SENSOR TEST ===");
 }
 
 void loop() {
-  unsigned long t0 = millis();
+    long sum[NUM_SENSORS] = {0};
+    int minVal[NUM_SENSORS] = {4095, 4095, 4095, 4095, 4095};
+    int maxVal[NUM_SENSORS] = {0};
 
-  long rawSum = 0;
-  long mvSum  = 0;
+    for (int j = 0; j < NUM_SAMPLES; j++) {
+        for (int i = 0; i < NUM_SENSORS; i++) {
+            int val = analogRead(SENSOR_PINS[i]);
 
-  for (int i = 0; i < SAMPLES; i++) {
-    rawSum += analogRead(SENSOR_PIN);
-    mvSum  += analogReadMilliVolts(SENSOR_PIN);
-  }
+            sum[i] += val;
 
-  int rawAvg = rawSum / SAMPLES;
-  int mvAvg  = mvSum  / SAMPLES;
-  unsigned long elapsed = millis() - t0;
+            if (val < minVal[i]) minVal[i] = val;
+            if (val > maxVal[i]) maxVal[i] = val;
+        }
 
-  Serial.print("avg raw = ");
-  Serial.print(rawAvg);
-  Serial.print("\tavg mV = ");
-  Serial.print(mvAvg);
-  Serial.print("\t(");
-  Serial.print(elapsed);
-  Serial.println(" ms)");
+        delay(2);
+    }
+
+    for (int i = 0; i < NUM_SENSORS; i++) {
+        Serial.printf(
+            "Reel %d | GPIO %2d | Avg: %4d | Min: %4d | Max: %4d | Spread: %3d\n",
+            i + 1,
+            SENSOR_PINS[i],
+            (int)(sum[i] / NUM_SAMPLES),
+            minVal[i],
+            maxVal[i],
+            maxVal[i] - minVal[i]
+        );
+    }
+
+    Serial.println("----------------------------------------------");
+
+    delay(300);
 }
